@@ -37,6 +37,24 @@ resource "aws_internet_gateway" "main" {
     Name = "project-1-internet-gateway"
   }
 }
+resource "aws_eip" "nat" {
+  domain = "vpc"
+
+  tags = {
+    Name = "project-1-nat-eip"
+  }
+}
+
+resource "aws_nat_gateway" "main" {
+  allocation_id = aws_eip.nat.id
+  subnet_id     = aws_subnet.public_1.id
+
+  tags = {
+    Name = "project-1-nat-gateway"
+  }
+
+  depends_on = [aws_internet_gateway.main]
+}
 
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
@@ -259,6 +277,28 @@ resource "aws_launch_template" "web" {
   name_prefix   = "project-1-web-"
   image_id      = data.aws_ami.amazon_linux.id
   instance_type = "t3.micro"
+  user_data = base64encode(<<-EOF
+    #!/bin/bash
+    set -eux
+
+    dnf install -y docker git
+
+    systemctl enable --now docker
+
+    mkdir -p /usr/local/lib/docker/cli-plugins
+
+    curl -fSL https://github.com/docker/compose/releases/download/v2.32.4/docker-compose-linux-x86_64 \
+      -o /usr/local/lib/docker/cli-plugins/docker-compose
+
+    chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+    git clone --depth 1 https://github.com/sakshi-tech22/highly-available-web-app-aws.git /opt/highly-available-web-app
+
+    cd /opt/highly-available-web-app
+
+    docker compose up -d --build
+  EOF
+  )
 
   vpc_security_group_ids = [
     aws_security_group.app.id
@@ -304,4 +344,25 @@ resource "aws_autoscaling_group" "web" {
     value               = "project-1-auto-scaled-web-server"
     propagate_at_launch = true
   }
+}
+resource "aws_route_table" "private" {
+  vpc_id = aws_vpc.main.id
+
+  route {
+    cidr_block     = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.main.id
+  }
+
+  tags = {
+    Name = "project-1-private-route-table"
+  }
+}
+resource "aws_route_table_association" "private_1" {
+  subnet_id      = aws_subnet.private_1.id
+  route_table_id = aws_route_table.private.id
+}
+
+resource "aws_route_table_association" "private_2" {
+  subnet_id      = aws_subnet.private_2.id
+  route_table_id = aws_route_table.private.id
 }
