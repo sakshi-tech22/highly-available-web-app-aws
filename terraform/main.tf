@@ -4,7 +4,7 @@ resource "aws_vpc" "main" {
   enable_dns_hostnames = true
 
   tags = {
-    Name = "project-1-vpc"
+    Name = "${var.project_name}-vpc"
   }
 }
 
@@ -276,7 +276,7 @@ data "aws_ami" "amazon_linux" {
 resource "aws_launch_template" "web" {
   name_prefix   = "project-1-web-"
   image_id      = data.aws_ami.amazon_linux.id
-  instance_type = "t3.micro"
+  instance_type = var.instance_type
 
   user_data = base64encode(<<-EOF
     #!/bin/bash
