@@ -277,27 +277,20 @@ resource "aws_launch_template" "web" {
   name_prefix   = "project-1-web-"
   image_id      = data.aws_ami.amazon_linux.id
   instance_type = "t3.micro"
+
   user_data = base64encode(<<-EOF
     #!/bin/bash
     set -eux
 
+    # Install Docker, Git, and CloudWatch Agent
     dnf install -y docker git
+
     dnf install -y https://amazoncloudwatch-agent.s3.amazonaws.com/amazon_linux/amd64/latest/amazon-cloudwatch-agent.rpm
-    dnf install -y docker git
 
-dnf install -y https://amazoncloudwatch-agent.s3.amazonaws.com/amazon_linux/amd64/latest/amazon-cloudwatch-agent.rpm
-
-mkdir -p /opt/aws/amazon-cloudwatch-agent/etc
-
-cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWCONFIG'
-/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
-  -a fetch-config \
-  -m ec2 \
-  -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json \
-  -s
-
+    # Start Docker
     systemctl enable --now docker
 
+    # Install Docker Compose
     mkdir -p /usr/local/lib/docker/cli-plugins
 
     curl -fSL https://github.com/docker/compose/releases/download/v2.32.4/docker-compose-linux-x86_64 \
@@ -305,6 +298,51 @@ cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWCON
 
     chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 
+    # Configure CloudWatch Agent
+    mkdir -p /opt/aws/amazon-cloudwatch-agent/etc
+
+    cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWCONFIG'
+    {
+      "metrics": {
+        "namespace": "Project1/EC2",
+        "append_dimensions": {
+          "InstanceId": "$${aws:InstanceId}"
+        },
+        "metrics_collected": {
+          "mem": {
+            "measurement": ["mem_used_percent"]
+          },
+          "disk": {
+            "measurement": ["used_percent"],
+            "resources": ["/"]
+          }
+        }
+      },
+      "logs": {
+        "logs_collected": {
+          "files": {
+            "collect_list": [
+              {
+                "file_path": "/var/log/messages",
+                "log_group_name": "/project-1/ec2/system",
+                "log_stream_name": "{instance_id}",
+                "retention_in_days": 7
+              }
+            ]
+          }
+        }
+      }
+    }
+    CWCONFIG
+
+    # Start CloudWatch Agent
+    /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+      -a fetch-config \
+      -m ec2 \
+      -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json \
+      -s
+
+    # Download and start the application
     git clone --depth 1 https://github.com/sakshi-tech22/highly-available-web-app-aws.git /opt/highly-available-web-app
 
     cd /opt/highly-available-web-app
@@ -312,6 +350,7 @@ cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWCON
     docker compose up -d --build
   EOF
   )
+
 
   vpc_security_group_ids = [
     aws_security_group.app.id
