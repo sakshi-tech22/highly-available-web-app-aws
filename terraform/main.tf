@@ -470,7 +470,7 @@ resource "aws_s3_bucket" "app_storage" {
 
   tags = {
     Name        = "project-1-app-storage"
-    Environment = "project"
+    Environment = var.environment
   }
 }
 
