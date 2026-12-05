@@ -390,6 +390,10 @@ resource "aws_autoscaling_group" "web" {
 
   health_check_type         = "ELB"
   health_check_grace_period = 300
+  depends_on = [
+    aws_iam_role_policy_attachment.ssm,
+    aws_iam_role_policy_attachment.cloudwatch
+  ]
 
   tag {
     key                 = "Name"
