@@ -6,7 +6,7 @@ A Cloud and DevOps project focused on designing and automating the infrastructur
 
 This project demonstrates how to build a cloud-ready web application with automated infrastructure provisioning, containerization, load balancing, auto scaling, monitoring, and security configurations.
 
-**Project status:** Infrastructure configuration and local application development in progress. AWS deployment and live infrastructure testing are pending.
+**Project status:** Local application, automated tests, CI workflow, and Terraform infrastructure configuration completed. AWS deployment and live infrastructure testing are pending.
 
 ## Technology Stack
 
@@ -112,6 +112,8 @@ highly-available-web-app-aws/
 ├── terraform/
 │   ├── main.tf
 │   ├── providers.tf
+│   ├── variables.tf
+│   ├── outputs.tf
 │   └── .terraform.lock.hcl
 │
 ├── app.py
@@ -145,6 +147,6 @@ highly-available-web-app-aws/
 
 ## Author
 
-**Sakshi Gowda**
+**Sakshi**
 
 GitHub: https://github.com/sakshi-tech22
