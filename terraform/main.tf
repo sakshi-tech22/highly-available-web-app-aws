@@ -101,7 +101,7 @@ resource "aws_subnet" "private_2" {
 
 resource "aws_security_group" "web" {
   name        = "project-1-web-sg"
-  description = "Allow HTTP and SSH traffic"
+  description = "Allow HTTP traffic from the internet to the Application Load Balancer"
   vpc_id      = aws_vpc.main.id
 
   ingress {
