@@ -155,3 +155,51 @@ resource "aws_security_group" "database" {
     Name = "project-1-database-security-group"
   }
 }
+
+resource "aws_lb_target_group" "web" {
+  name     = "project-1-web-tg"
+  port     = 80
+  protocol = "HTTP"
+  vpc_id   = aws_vpc.main.id
+
+  target_type = "instance"
+
+  health_check {
+    enabled  = true
+    path     = "/health"
+    protocol = "HTTP"
+    matcher  = "200"
+  }
+
+  tags = {
+    Name = "project-1-web-target-group"
+  }
+}
+
+resource "aws_lb" "web" {
+  name               = "project-1-web-alb"
+  internal           = false
+  load_balancer_type = "application"
+  security_groups    = [aws_security_group.web.id]
+  subnets = [
+    aws_subnet.public_1.id,
+    aws_subnet.public_2.id
+  ]
+
+  enable_deletion_protection = false
+
+  tags = {
+    Name = "project-1-web-alb"
+  }
+}
+
+resource "aws_lb_listener" "web" {
+  load_balancer_arn = aws_lb.web.arn
+  port              = 80
+  protocol          = "HTTP"
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.web.arn
+  }
+}
