@@ -435,3 +435,7 @@ resource "aws_s3_bucket_versioning" "app_storage" {
     status = "Enabled"
   }
 }
+resource "aws_iam_role_policy_attachment" "cloudwatch" {
+  role       = aws_iam_role.ec2_role.name
+  policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
+}
