@@ -397,6 +397,19 @@ resource "aws_autoscaling_group" "web" {
     propagate_at_launch = true
   }
 }
+resource "aws_autoscaling_policy" "cpu_tracking" {
+  name                   = "project-1-cpu-tracking"
+  policy_type            = "TargetTrackingScaling"
+  autoscaling_group_name = aws_autoscaling_group.web.name
+
+  target_tracking_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ASGAverageCPUUtilization"
+    }
+
+    target_value = 50.0
+  }
+}
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
 
