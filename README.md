@@ -14,7 +14,7 @@ This project demonstrates how to build a cloud-ready web application with automa
 |---|---|
 | Cloud Platform | AWS |
 | Infrastructure as Code | Terraform |
-| Application | Python, Flask |
+| Application | Python, Flask, Gunicorn |
 | Containerization | Docker, Docker Compose |
 | Web Server / Reverse Proxy | Nginx |
 | Networking | AWS VPC, Public and Private Subnets |
@@ -43,6 +43,7 @@ This project demonstrates how to build a cloud-ready web application with automa
 ## Application Features
 
 - Python Flask web application.
+- Gunicorn production WSGI server with two worker processes.
 - Health-check endpoint at `/health`.
 - Docker-based application containerization.
 - Nginx reverse proxy.
