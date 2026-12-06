@@ -1,3 +1,6 @@
+
+from unittest.mock import patch
+
 from app import app
 
 
@@ -13,3 +16,33 @@ def test_health():
 
     assert response.status_code == 200
     assert response.json["status"] == "healthy"
+
+
+@patch("app.pymysql.connect")
+def test_db_health_success(mock_connect):
+    mock_connection = mock_connect.return_value
+    mock_cursor = mock_connection.cursor.return_value.__enter__.return_value
+
+    client = app.test_client()
+
+    with patch.dict("os.environ", {
+        "DB_HOST": "localhost",
+        "DB_USER": "testuser",
+        "DB_PASSWORD": "testpassword",
+        "DB_NAME": "testdb"
+    }):
+        response = client.get("/db-health")
+
+    assert response.status_code == 200
+    assert response.json["database"] == "connected"
+    mock_cursor.execute.assert_called_once_with("SELECT 1")
+    mock_connection.close.assert_called_once()
+
+
+def test_db_health_unavailable():
+    client = app.test_client()
+
+    response = client.get("/db-health")
+
+    assert response.status_code == 503
+    assert response.json["database"] == "unavailable"

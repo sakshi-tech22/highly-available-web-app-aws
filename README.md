@@ -1,12 +1,13 @@
+
 # Highly Available Web Application on AWS
 
-A Cloud and DevOps project focused on designing and automating the infrastructure for a highly available web application using AWS, Terraform, Docker, and CI/CD.
+A Cloud and DevOps project demonstrating a cloud-ready web application using Python, Flask, Docker, Nginx, Terraform, and AWS infrastructure configuration.
 
 ## Project Overview
 
-This project demonstrates how to build a cloud-ready web application with automated infrastructure provisioning, containerization, load balancing, auto scaling, monitoring, and security configurations.
+This project demonstrates application containerization, local load balancing, failover testing, automated testing, CI, and Infrastructure as Code.
 
-**Project status:** Local application, automated tests, CI workflow, and Terraform infrastructure configuration completed. AWS deployment and live infrastructure testing are pending.
+**Project status:** Local application, Docker-based load balancing and failover simulation, automated tests, CI workflow, and Terraform configuration completed. AWS deployment and live infrastructure testing are pending.
 
 ## Technology Stack
 
@@ -16,53 +17,96 @@ This project demonstrates how to build a cloud-ready web application with automa
 | Infrastructure as Code | Terraform |
 | Application | Python, Flask, Gunicorn |
 | Containerization | Docker, Docker Compose |
-| Web Server / Reverse Proxy | Nginx |
+| Reverse Proxy / Load Balancer | Nginx |
 | Networking | AWS VPC, Public and Private Subnets |
-| Load Balancing | Application Load Balancer |
+| Cloud Load Balancing | Application Load Balancer |
 | Compute | EC2, Auto Scaling Group |
-| Database | Amazon RDS (MySQL) |
+| Database | Amazon RDS (MySQL), PyMySQL |
 | Storage | Amazon S3 |
 | Security | IAM, Security Groups |
 | Monitoring | Amazon CloudWatch |
-| CI/CD | GitHub Actions |
+| CI | GitHub Actions |
 | Operating System | Amazon Linux, Linux |
 
 ## Architecture Components
 
-- **VPC:** Provides an isolated AWS network.
+- **VPC:** Isolated AWS network.
 - **Public and Private Subnets:** Separate internet-facing and internal resources across two Availability Zones.
-- **Internet Gateway:** Provides internet connectivity to public resources.
-- **NAT Gateway:** Allows private subnet resources to access the internet for outbound traffic.
+- **Internet Gateway:** Internet connectivity for public resources.
+- **NAT Gateway:** Outbound internet access for private subnet resources.
 - **Application Load Balancer:** Distributes incoming HTTP traffic across application instances.
-- **EC2 Auto Scaling Group:** Maintains a minimum of two instances and supports scaling based on CPU utilization.
-- **Amazon RDS:** Configured as a private MySQL database.
-- **Amazon S3:** Configured with encryption, versioning, and public access blocking.
-- **IAM:** Provides permissions for EC2 management and monitoring.
-- **CloudWatch:** Configured for EC2 system logs and memory and disk metrics.
+- **EC2 Auto Scaling Group:** Configured with a minimum of two instances and CPU-based scaling.
+- **Amazon RDS:** Private MySQL database configuration.
+- **Amazon S3:** Encryption, versioning, and public access blocking.
+- **IAM:** EC2 management and monitoring permissions.
+- **CloudWatch:** EC2 system logs and memory and disk monitoring configuration.
 
 ## Application Features
 
 - Python Flask web application.
-- Gunicorn production WSGI server with two worker processes.
-- Health-check endpoint at `/health`.
+- Gunicorn WSGI server with two worker processes.
+- Homepage endpoint (`/`).
+- Application health endpoint (`/health`).
+- Database health endpoint (`/db-health`).
+- MySQL connectivity using PyMySQL.
 - Docker-based application containerization.
-- Nginx reverse proxy.
-- Docker Compose for local multi-container setup.
-- Automated application tests using pytest.
+- Two independent application containers.
+- Nginx reverse proxy and load balancing.
+- Least-connections load-balancing strategy.
+- Dynamic Docker DNS resolution.
+- Docker Compose multi-container orchestration.
 
-## CI/CD
+### Database Health Check
 
-GitHub Actions provides continuous integration (CI) by automatically installing project dependencies and running Python application tests whenever changes are pushed to or submitted through pull requests targeting the `main` branch.
+The `/db-health` endpoint checks MySQL connectivity using environment variables:
 
-The application deployment to AWS is not yet automated.
+- `DB_HOST`
+- `DB_USER`
+- `DB_PASSWORD`
+- `DB_NAME`
+
+It returns a successful response when the database connection works and an unavailable response when the connection cannot be established.
+
+The endpoint has been tested locally using mocked database connections. A live Amazon RDS connection is not yet configured.
+
+## Local Load Balancing and Failover Testing
+
+Two independent Flask application containers run behind an Nginx reverse proxy.
+
+### Architecture
+
+- `app1` and `app2` run as separate containers.
+- Nginx distributes requests using `least_conn`.
+- Docker DNS resolution is refreshed every 10 seconds.
+- Nginx continues serving requests when one application container is unavailable.
+
+### Tests Performed
+
+| Test | Result |
+|---|---|
+| Ten sequential health requests across both containers | Passed |
+| Twenty concurrent requests across both containers | Passed |
+| Stop app1 and send ten requests | All ten succeeded through app2 |
+| Restart app1 and send ten requests | Both containers received requests |
+| Dynamic DNS configuration validation | Passed |
+| Database endpoint without credentials | Correctly returned unavailable |
+| Python automated tests | 4 passed |
+
+**Note:** These results demonstrate local Docker-based load balancing and failover. They do not prove deployment-level AWS high availability or multi-Availability Zone resilience.
+
+## CI
+
+GitHub Actions automatically installs dependencies and runs Python tests when changes are pushed to or submitted through pull requests targeting `main`.
+
+AWS deployment automation is not yet configured.
 
 ## Infrastructure as Code
 
 Terraform configuration is maintained in the `terraform/` directory.
 
-The configuration defines the AWS networking, security, load balancing, compute, database, storage, and monitoring resources.
+It defines AWS networking, security, load balancing, compute, database, storage, and monitoring resources.
 
-Terraform formatting and configuration validation have been performed locally.
+Terraform formatting and configuration validation have passed locally. AWS deployment has not been performed.
 
 ## Run the Application Locally
 
@@ -79,16 +123,19 @@ git clone https://github.com/sakshi-tech22/highly-available-web-app-aws.git
 cd highly-available-web-app-aws
 ```
 
-### Run using Docker Compose
+### Start the application
 
 ```bash
 docker compose up -d --build
 ```
 
-Open the application:
+Open:
 
-- Homepage: `http://localhost`
-- Health check: `http://localhost/health`
+- Homepage: http://localhost
+- Application health: http://localhost/health
+- Database health: http://localhost/db-health
+
+The database health endpoint will report unavailable until valid database credentials and a reachable MySQL database are configured.
 
 ### Run automated tests
 
@@ -97,7 +144,7 @@ pip install -r requirements.txt
 pytest -v
 ```
 
-### Stop the local application
+### Stop the application
 
 ```bash
 docker compose down
@@ -107,18 +154,15 @@ docker compose down
 
 ```text
 highly-available-web-app-aws/
-│
 ├── .github/
 │   └── workflows/
 │       └── tests.yml
-│
 ├── terraform/
 │   ├── main.tf
 │   ├── providers.tf
 │   ├── variables.tf
 │   ├── outputs.tf
 │   └── .terraform.lock.hcl
-│
 ├── app.py
 ├── test_app.py
 ├── requirements.txt
@@ -131,21 +175,21 @@ highly-available-web-app-aws/
 
 ## Security Considerations
 
-- Application instances are placed in private subnets.
-- Database access is restricted to the application security group.
-- SSH ingress is not enabled in the web security group.
+- Application instances are configured for private subnets.
+- Database access is restricted by security groups.
 - S3 public access is blocked.
 - S3 server-side encryption is configured.
-- EC2 management permissions use an IAM role.
-- Database master password management is delegated to AWS Secrets Manager.
+- EC2 management uses an IAM role.
+- RDS master password management is configured to use AWS-managed credentials.
+- Database passwords should not be committed to source control.
 
 ## Future Improvements
 
 - Deploy and test the infrastructure in AWS.
-- Verify load balancing and automatic scaling.
-- Integrate the application with Amazon RDS.
-- Integrate application storage with Amazon S3.
-- Configure HTTPS using AWS Certificate Manager and a domain.
+- Verify AWS load balancing and Auto Scaling.
+- Configure secure application-to-RDS connectivity.
+- Integrate application storage with S3.
+- Configure HTTPS using AWS Certificate Manager.
 - Perform infrastructure and security testing.
 
 ## Author
@@ -153,28 +197,3 @@ highly-available-web-app-aws/
 **Sakshi**
 
 GitHub: https://github.com/sakshi-tech22
-## Local Multi-Instance Load Balancing and Failover Testing
-
-To demonstrate application availability locally, the application was
-configured with two independent Docker containers behind an Nginx
-reverse proxy.
-
-### Architecture
-
-- Two application instances (`app1` and `app2`) run independently.
-- Nginx acts as a reverse proxy and load balancer.
-- Nginx uses the `least_conn` load-balancing method.
-- Both application instances are accessible through Nginx on port 80.
-
-### Testing Performed
-
-- Verified that requests reached both application instances.
-- Sent 20 concurrent requests and observed responses from both instances.
-- Stopped `app1` and verified that `app2` continued serving requests.
-- Restarted `app1` and verified that both instances served requests again.
-- Validated the Docker Compose configuration.
-- Confirmed that all Python application tests passed.
-
-**Note:** This is a local Docker-based high-availability simulation.
-It does not represent a deployed AWS environment. AWS infrastructure
-deployment and real multi-Availability Zone testing remain pending.
