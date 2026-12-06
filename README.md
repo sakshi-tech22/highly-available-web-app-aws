@@ -52,7 +52,9 @@ This project demonstrates how to build a cloud-ready web application with automa
 
 ## CI/CD
 
-GitHub Actions is configured to run automated Python tests when changes are pushed to or submitted through pull requests targeting the `main` branch.
+GitHub Actions provides continuous integration (CI) by automatically installing project dependencies and running Python application tests whenever changes are pushed to or submitted through pull requests targeting the `main` branch.
+
+The application deployment to AWS is not yet automated.
 
 ## Infrastructure as Code
 
@@ -151,3 +153,28 @@ highly-available-web-app-aws/
 **Sakshi**
 
 GitHub: https://github.com/sakshi-tech22
+## Local Multi-Instance Load Balancing and Failover Testing
+
+To demonstrate application availability locally, the application was
+configured with two independent Docker containers behind an Nginx
+reverse proxy.
+
+### Architecture
+
+- Two application instances (`app1` and `app2`) run independently.
+- Nginx acts as a reverse proxy and load balancer.
+- Nginx uses the `least_conn` load-balancing method.
+- Both application instances are accessible through Nginx on port 80.
+
+### Testing Performed
+
+- Verified that requests reached both application instances.
+- Sent 20 concurrent requests and observed responses from both instances.
+- Stopped `app1` and verified that `app2` continued serving requests.
+- Restarted `app1` and verified that both instances served requests again.
+- Validated the Docker Compose configuration.
+- Confirmed that all Python application tests passed.
+
+**Note:** This is a local Docker-based high-availability simulation.
+It does not represent a deployed AWS environment. AWS infrastructure
+deployment and real multi-Availability Zone testing remain pending.
