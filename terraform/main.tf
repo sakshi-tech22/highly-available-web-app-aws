@@ -247,6 +247,23 @@ resource "aws_iam_role_policy_attachment" "ssm" {
   role       = aws_iam_role.ec2_role.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
+resource "aws_iam_role_policy" "rds_secret_access" {
+  name = "project-1-rds-secret-access"
+  role = aws_iam_role.ec2_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue"
+        ]
+        Resource = aws_db_instance.main.master_user_secret[0].secret_arn
+      }
+    ]
+  })
+}
 
 resource "aws_iam_instance_profile" "ec2_profile" {
   name = "project-1-ec2-profile"
@@ -280,10 +297,10 @@ resource "aws_launch_template" "web" {
 
   user_data = base64encode(<<-EOF
     #!/bin/bash
-    set -eux
+    set -eu
 
     # Install Docker, Git, and CloudWatch Agent
-    dnf install -y docker git
+    dnf install -y docker git awscli
 
     dnf install -y https://amazoncloudwatch-agent.s3.amazonaws.com/amazon_linux/amd64/latest/amazon-cloudwatch-agent.rpm
 
@@ -345,9 +362,31 @@ resource "aws_launch_template" "web" {
     # Download and start the application
     git clone --depth 1 https://github.com/sakshi-tech22/highly-available-web-app-aws.git /opt/highly-available-web-app
 
-    cd /opt/highly-available-web-app
+cd /opt/highly-available-web-app
 
-    docker compose up -d --build
+# Retrieve database credentials securely from AWS Secrets Manager
+SECRET_JSON=$(aws secretsmanager get-secret-value \
+  --secret-id "${aws_db_instance.main.master_user_secret[0].secret_arn}" \
+  --query SecretString \
+  --output text \
+  --region "${var.aws_region}")
+
+DB_USER=$(printf '%s' "$${SECRET_JSON}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["username"])')
+DB_PASSWORD=$(printf '%s' "$${SECRET_JSON}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["password"])')
+
+# Create a protected environment file
+umask 077
+
+cat > .env <<ENV
+DB_HOST=${aws_db_instance.main.address}
+DB_USER=$${DB_USER}
+DB_PASSWORD=$${DB_PASSWORD}
+DB_NAME=${aws_db_instance.main.db_name}
+ENV
+
+chmod 600 .env
+
+docker compose up -d --build
   EOF
   )
 
@@ -392,7 +431,8 @@ resource "aws_autoscaling_group" "web" {
   health_check_grace_period = 300
   depends_on = [
     aws_iam_role_policy_attachment.ssm,
-    aws_iam_role_policy_attachment.cloudwatch
+    aws_iam_role_policy_attachment.cloudwatch,
+    aws_iam_role_policy.rds_secret_access
   ]
 
   tag {
@@ -464,6 +504,7 @@ resource "aws_db_instance" "main" {
   vpc_security_group_ids = [aws_security_group.database.id]
 
   publicly_accessible = false
+  multi_az            = true
   storage_encrypted   = true
 
   backup_retention_period = 1

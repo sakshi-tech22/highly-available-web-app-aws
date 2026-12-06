@@ -36,9 +36,9 @@ This project demonstrates application containerization, local load balancing, fa
 - **NAT Gateway:** Outbound internet access for private subnet resources.
 - **Application Load Balancer:** Distributes incoming HTTP traffic across application instances.
 - **EC2 Auto Scaling Group:** Configured with a minimum of two instances and CPU-based scaling.
-- **Amazon RDS:** Private MySQL database configuration.
+- **Amazon RDS:** Private MySQL database configured for Multi-AZ deployment, encryption, and automated password management through Secrets Manager.
 - **Amazon S3:** Encryption, versioning, and public access blocking.
-- **IAM:** EC2 management and monitoring permissions.
+- **IAM:** EC2 management, CloudWatch monitoring, and restricted Secrets Manager access for RDS credentials.
 - **CloudWatch:** EC2 system logs and memory and disk monitoring configuration.
 
 ## Application Features
@@ -68,6 +68,18 @@ The `/db-health` endpoint checks MySQL connectivity using environment variables:
 It returns a successful response when the database connection works and an unavailable response when the connection cannot be established.
 
 The endpoint has been tested locally using mocked database connections. A live Amazon RDS connection is not yet configured.
+
+### Secure Database Credentials
+
+- Amazon RDS manages its master password through AWS Secrets Manager.
+- An EC2 IAM role is configured with permission to retrieve only the RDS master secret.
+- The EC2 startup script retrieves the database credentials securely from Secrets Manager.
+- A protected `.env` file is created automatically on the EC2 instance.
+- Docker Compose passes the database environment variables to both application containers.
+- The `.env` file is excluded from Git using `.gitignore`.
+
+A live Secrets Manager retrieval and RDS connection have not yet been tested because AWS deployment is pending.
+
 
 ## Local Load Balancing and Failover Testing
 
@@ -180,7 +192,10 @@ highly-available-web-app-aws/
 - S3 public access is blocked.
 - S3 server-side encryption is configured.
 - EC2 management uses an IAM role.
-- RDS master password management is configured to use AWS-managed credentials.
+- RDS master password is managed by AWS Secrets Manager.
+- EC2 uses an IAM role with restricted access to the RDS secret.
+- Database credentials are written to a protected `.env` file during instance initialization.
+- Local `.env` files are excluded from Git.
 - Database passwords should not be committed to source control.
 
 ## Future Improvements
