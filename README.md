@@ -120,6 +120,16 @@ Two independent Flask application containers run behind an Nginx reverse proxy.
 
 **Note:** These results demonstrate local Docker-based load balancing and failover. They do not prove deployment-level AWS high availability or multi-Availability Zone resilience.
 
+## Screenshots
+
+### Load balancing: two containers taking turns
+
+![Load balancing test](load-balancing.png)
+
+### Failover: app1 stopped, site still healthy
+
+![Failover test](failover.png)
+
 ## CI
 
 GitHub Actions automatically installs dependencies and runs Python tests when changes are pushed to or submitted through pull requests targeting `main`.
