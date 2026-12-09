@@ -1,4 +1,3 @@
-
 from unittest.mock import patch
 
 from app import app
@@ -46,3 +45,12 @@ def test_db_health_unavailable():
 
     assert response.status_code == 503
     assert response.json["database"] == "unavailable"
+
+
+def test_homepage_shows_hostname():
+    client = app.test_client()
+
+    with patch("app.socket.gethostname", return_value="test-server"):
+        response = client.get("/")
+
+    assert b"test-server" in response.data
