@@ -1,4 +1,3 @@
-
 import os
 import socket
 from datetime import datetime, timezone
@@ -11,19 +10,26 @@ app = Flask(__name__)
 
 @app.route("/")
 def home():
-    return """
+    page = """
     <!DOCTYPE html>
     <html>
     <head>
         <title>My Cloud Project</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+            body {{ font-family: Arial, sans-serif; text-align: center; margin: 60px 16px; }}
+            strong {{ color: #0b6e4f; }}
+        </style>
     </head>
     <body>
         <h1>Welcome to My Cloud Project!</h1>
         <h2>Highly Available Web Application on AWS</h2>
         <p>Built with Python, Flask, Docker and AWS.</p>
+        <p>This request was answered by: <strong>{hostname}</strong></p>
     </body>
     </html>
     """
+    return page.format(hostname=socket.gethostname())
 
 
 @app.route("/health")
