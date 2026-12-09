@@ -362,31 +362,31 @@ resource "aws_launch_template" "web" {
     # Download and start the application
     git clone --depth 1 https://github.com/sakshi-tech22/highly-available-web-app-aws.git /opt/highly-available-web-app
 
-cd /opt/highly-available-web-app
+    cd /opt/highly-available-web-app
 
-# Retrieve database credentials securely from AWS Secrets Manager
-SECRET_JSON=$(aws secretsmanager get-secret-value \
-  --secret-id "${aws_db_instance.main.master_user_secret[0].secret_arn}" \
-  --query SecretString \
-  --output text \
-  --region "${var.aws_region}")
+    # Retrieve database credentials securely from AWS Secrets Manager
+    SECRET_JSON=$(aws secretsmanager get-secret-value \
+      --secret-id "${aws_db_instance.main.master_user_secret[0].secret_arn}" \
+      --query SecretString \
+      --output text \
+      --region "${var.aws_region}")
 
-DB_USER=$(printf '%s' "$${SECRET_JSON}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["username"])')
-DB_PASSWORD=$(printf '%s' "$${SECRET_JSON}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["password"])')
+    DB_USER=$(printf '%s' "$${SECRET_JSON}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["username"])')
+    DB_PASSWORD=$(printf '%s' "$${SECRET_JSON}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["password"])')
 
-# Create a protected environment file
-umask 077
+    # Create a protected environment file
+    umask 077
 
-cat > .env <<ENV
-DB_HOST=${aws_db_instance.main.address}
-DB_USER=$${DB_USER}
-DB_PASSWORD=$${DB_PASSWORD}
-DB_NAME=${aws_db_instance.main.db_name}
-ENV
+    cat > .env <<ENV
+    DB_HOST=${aws_db_instance.main.address}
+    DB_USER=$${DB_USER}
+    DB_PASSWORD=$${DB_PASSWORD}
+    DB_NAME=${aws_db_instance.main.db_name}
+    ENV
 
-chmod 600 .env
+    chmod 600 .env
 
-docker compose up -d --build
+    docker compose up -d --build
   EOF
   )
 
