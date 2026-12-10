@@ -300,7 +300,7 @@ resource "aws_launch_template" "web" {
     set -eu
 
     # Install Docker, Git, and CloudWatch Agent
-    dnf install -y docker git awscli
+    dnf install -y docker git
 
     dnf install -y https://amazoncloudwatch-agent.s3.amazonaws.com/amazon_linux/amd64/latest/amazon-cloudwatch-agent.rpm
 
