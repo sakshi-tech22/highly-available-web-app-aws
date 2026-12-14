@@ -6,11 +6,11 @@ A Cloud and DevOps project demonstrating a cloud-ready web application using Pyt
 
 This project demonstrates application containerization, local load balancing, failover testing, automated testing, CI, and Infrastructure as Code.
 
-**Project status:** Local application, Docker-based load balancing and failover simulation, automated tests, CI workflow, and Terraform configuration completed. AWS deployment and live infrastructure testing are pending.
+**Project status:** Completed. The infrastructure was deployed to AWS with Terraform (Sydney region), tested for load balancing, database connectivity and failover, and then destroyed to avoid ongoing cost. Local Docker testing, automated tests, and CI are also in place.
 
 ## Architecture Diagram
 
-AWS design defined in Terraform (not yet deployed):
+AWS architecture defined in Terraform. It was deployed and tested in AWS (ap-southeast-2, Sydney), then destroyed:
 
 ```mermaid
 flowchart TD
@@ -82,7 +82,7 @@ The `/db-health` endpoint checks MySQL connectivity using environment variables:
 
 It returns a successful response when the database connection works and an unavailable response when the connection cannot be established.
 
-The endpoint has been tested locally using mocked database connections. A live Amazon RDS connection is not yet configured.
+The endpoint is covered by automated tests with mocked database connections, and it was also tested against a live Amazon RDS database on AWS, where it returned `connected`.
 
 ### Secure Database Credentials
 
@@ -93,7 +93,53 @@ The endpoint has been tested locally using mocked database connections. A live A
 - Docker Compose passes the database environment variables to both application containers.
 - The `.env` file is excluded from Git using `.gitignore`.
 
-A live Secrets Manager retrieval and RDS connection have not yet been tested because AWS deployment is pending.
+On AWS, the EC2 instances retrieved the credentials from Secrets Manager and connected to the private RDS database successfully.
+
+## AWS Deployment and Testing
+
+The Terraform configuration was applied to an AWS account in the **ap-southeast-2 (Sydney)** region. The AWS account used for this test only allowed access in that region (the other regions tried were denied), so the configuration uses Sydney Availability Zones (`ap-southeast-2a` and `ap-southeast-2b`).
+
+Two EC2 instances (one per Availability Zone) ran behind an Application Load Balancer, each running Nginx and two Flask containers. After testing, all resources were removed with `terraform destroy`, and `terraform state list` returned no resources.
+
+| Test | Result |
+|---|---|
+| Open the site through the load balancer DNS name | Homepage served |
+| `/db-health` through the load balancer | `{"database":"connected"}` (credentials from Secrets Manager, private RDS) |
+| Ten requests through the load balancer | Responses from four different containers across both servers |
+| Terminate one EC2 instance during requests | One 504 error for about 11 seconds, then all requests succeeded from the remaining server |
+| Auto Scaling replacement | A new instance launched automatically and began serving traffic; four containers answered again |
+
+**Observation:** failover was not instant. One request returned `504 Gateway Time-out` before the load balancer stopped sending traffic to the terminated server.
+
+### AWS screenshots
+
+**Homepage through the load balancer**
+
+![AWS homepage](aws-homepage.png)
+
+**Database connected**
+
+![AWS database health](aws-db-health.png)
+
+**Load balancing across four containers**
+
+![AWS load balancing](aws-load-balancing.png)
+
+**Two instances running, one in each Availability Zone**
+
+![AWS instances before failover](aws-instances-before.png)
+
+**Failover: one 504, then requests succeed from the remaining server**
+
+![AWS failover test](aws-failover.png)
+
+**Auto Scaling launched a replacement instance**
+
+![AWS replacement instance](aws-instance-replaced.png)
+
+**Recovery: four containers answering again**
+
+![AWS recovery](aws-recovery.png)
 
 ## Local Load Balancing and Failover Testing
 
@@ -118,9 +164,9 @@ Two independent Flask application containers run behind an Nginx reverse proxy.
 | Database endpoint without credentials | Correctly returned unavailable |
 | Python automated tests | 5 passed |
 
-**Note:** These results demonstrate local Docker-based load balancing and failover. They do not prove deployment-level AWS high availability or multi-Availability Zone resilience.
+**Note:** These results are from the local Docker setup. The AWS results are in the section above.
 
-## Screenshots
+## Local Screenshots
 
 ### Load balancing: two containers taking turns
 
@@ -132,9 +178,9 @@ Two independent Flask application containers run behind an Nginx reverse proxy.
 
 ## CI
 
-GitHub Actions automatically installs dependencies and runs Python tests when changes are pushed to or submitted through pull requests targeting `main`.
+GitHub Actions runs on pushes and pull requests targeting `main`. It runs the Python tests, builds the Docker image, and validates the Terraform configuration.
 
-AWS deployment automation is not yet configured.
+AWS deployment is done manually with Terraform and is not automated in CI.
 
 ## Infrastructure as Code
 
@@ -142,7 +188,7 @@ Terraform configuration is maintained in the `terraform/` directory.
 
 It defines AWS networking, security, load balancing, compute, database, storage, and monitoring resources.
 
-Terraform formatting and configuration validation have passed locally. AWS deployment has not been performed.
+The configuration passed `terraform validate` and CI checks, was applied to AWS with `terraform apply` (34 planned resources), and was then removed with `terraform destroy`.
 
 ## Run the Application Locally
 
@@ -206,7 +252,8 @@ highly-available-web-app-aws/
 ├── docker-compose.yml
 ├── nginx.conf
 ├── .gitignore
-└── README.md
+├── README.md
+└── *.png                 (test screenshots used in this README)
 ```
 
 ## Security Considerations
@@ -224,12 +271,14 @@ highly-available-web-app-aws/
 
 ## Future Improvements
 
-- Deploy and test the infrastructure in AWS.
-- Verify AWS load balancing and Auto Scaling.
-- Configure secure application-to-RDS connectivity.
-- Integrate application storage with S3.
 - Configure HTTPS using AWS Certificate Manager.
-- Perform infrastructure and security testing.
+- Reduce failover time with tighter load balancer health check settings.
+- Use one NAT Gateway per Availability Zone for outbound-access resilience.
+- Fetch database credentials at runtime so password rotation does not break running instances.
+- Integrate application storage with S3.
+- Add CloudWatch alarms and dashboards.
+- Automate deployment through the CI pipeline.
+- Perform security testing.
 
 ## Author
 
